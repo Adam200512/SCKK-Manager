@@ -1,0 +1,27 @@
+# Titkok és gépfüggő beállítások (minta: a megfelelő .example fájl)
+.env
+.env.*
+!.env.example
+!.env.deploy.example
+app-config.env
+server-api/config.php
+*.pem
+*.key
+
+# Build és függőségek
+node_modules
+dist
+dist-ssr
+dist-electron
+
+# Naplók, szerkesztők
+logs
+*.log
+*.local
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.sln
+*.sw?

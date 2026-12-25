@@ -1,0 +1,14 @@
+{
+  "szin": "#F5B700",
+  "cim": "📋 Heti zárás: {het_eleje} – {het_vege}",
+  "bevezeto": "Köszönjük mindenkinek az e heti munkát!\n\n**Fuvarok:** {osszes_fuvar} db\n**Bevétel:** {osszes_bevetel}\n**Leadandó:** {osszes_leadando}\n**Befizetve:** {osszes_befizetve}\n",
+  "sor": "**{sorszam}. {nev}** ({rang})\n{fuvar} fuvar · bevétel {bevetel} · leadandó {leadando} · {allapot}",
+  "ures": "Ezen a héten nem volt fuvar és leadandó.",
+  "lablec": "SCKK Manager",
+  "allapotok": {
+    "paid": "✅ befizetve",
+    "partial": "🟡 részben fizette",
+    "unpaid": "❌ nem fizette",
+    "none": "➖ nincs kiírva"
+  }
+}

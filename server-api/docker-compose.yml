@@ -1,0 +1,18 @@
+services:
+  sckk-api:
+    build: .
+    container_name: sckk-api
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    volumes:
+      - ./:/var/www/html/SCKK-APP
+    networks:
+      - nginx-proxy-manager_default
+      - fivem-db_fivem-network
+
+networks:
+  nginx-proxy-manager_default:
+    external: true
+  fivem-db_fivem-network:
+    external: true

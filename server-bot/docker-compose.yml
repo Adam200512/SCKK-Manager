@@ -1,0 +1,14 @@
+services:
+  sckk-bot:
+    build: .
+    container_name: sckk-bot
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./sablonok:/app/sablonok:ro
+    networks:
+      - nginx-proxy-manager_default
+
+networks:
+  nginx-proxy-manager_default:
+    external: true

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<!-- A telepítő képei. Minden [data-art] elemből külön BMP készül, a [data-hover]
+     elemekből egy "-h" végű, rámutatásra megjelenő változat is.
+     Méret csak 4 px többszöröse lehet, hogy 125%-os kijelzőn is pontos legyen. -->
+<link rel="stylesheet" href="../../src/fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 800px; background: #1b1d1e; color: #f3f3f1; font: 400 15px/22px Barlow; -webkit-font-smoothing: antialiased; }
+  [data-art] { position: relative; overflow: hidden; margin-bottom: 20px; }
+  .brand { width: 380px; height: 72px; display: flex; align-items: center; gap: 16px; }
+  .brand img { width: 72px; height: 72px; }
+  .brand b { font: 600 34px/36px 'Barlow Condensed'; }
+  .text { width: 380px; height: 88px; }
+  .text h1 { font: 600 24px/28px 'Barlow Condensed'; margin-bottom: 8px; }
+  .text p { color: #c5c9cb; }
+  .label { width: 380px; height: 20px; font-size: 13px; line-height: 18px; font-weight: 500; color: #9ba1a4; }
+  .btn { height: 48px; border-radius: 3px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
+  .primary { background: #d8131b; color: #fff; }
+  .hover .primary, .primary.hover { background: #b90e15; }
+  .outline { border: 1px solid #54595c; }
+  .outline.hover { background: #2f3234; }
+  .win { width: 44px; height: 40px; display: grid; place-items: center; color: #9ba1a4; }
+  .win.hover { background: #2f3234; color: #fff; }
+  .win.close.hover { background: #d8131b; }
+  .check { width: 380px; height: 24px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #c5c9cb; }
+  .check i { width: 16px; height: 16px; border-radius: 2px; border: 1px solid #54595c; background: #151617; display: grid; place-items: center; }
+  .check.on i { background: #d8131b; border-color: #d8131b; }
+  .check.hover { color: #f3f3f1; }
+  .field { width: 268px; height: 40px; border: 1px solid #54595c; border-radius: 3px; background: #151617; }
+  svg { display: block; fill: none; stroke: currentColor; }
+</style>
+</head>
+<body>
+<div data-art="road" style="width:300px;height:480px">
+  <svg viewBox="0 0 640 760" preserveAspectRatio="xMidYMid slice" width="300" height="480" style="stroke:none">
+    <rect width="640" height="760" fill="#d8131b"/>
+    <path d="M-20 470C120 300 350 176 660 150V206C380 236 170 356 -20 590Z" fill="#a90d14"/>
+    <path d="M-20 520C150 330 370 220 660 190V262C430 300 200 470 70 780H-20Z" fill="#f3f3f1"/>
+    <path d="M100 780C220 500 420 320 660 278V352C500 396 350 560 290 780Z" fill="#d8131b"/>
+    <path d="M290 780C350 560 500 396 660 352V420C540 470 440 610 410 780Z" fill="#f3f3f1"/>
+    <path d="M410 780C440 610 540 470 660 420V780Z" fill="#2f3234"/>
+  </svg>
+</div>
+<div data-art="brand" class="brand"><img src="../../src/logo.png"><b>SCKK Manager</b></div>
+
+<div data-art="text-start" class="text"><h1>Telepítés</h1><p>Az alapértelmezett mappa a legtöbb gépen megfelel. Ha máshová tennéd, válassz másikat.</p></div>
+<div data-art="text-progress" class="text"><h1>Telepítés folyamatban</h1><p>Az app fájljai most kerülnek a gépedre.</p></div>
+<div data-art="text-done" class="text"><h1>A telepítés kész</h1><p>Indítsd el az appot, és jelentkezz be a Discord fiókoddal. Később a Start menüből is megnyithatod.</p></div>
+<div data-art="text-un-start" class="text"><h1>Eltávolítás</h1><p>Az app lekerül a gépedről. A könyvelt fuvarjaid a szerveren maradnak, nem vesznek el.</p></div>
+<div data-art="text-un-progress" class="text"><h1>Eltávolítás folyamatban</h1><p>Az app fájljai most törlődnek a gépedről.</p></div>
+<div data-art="text-un-done" class="text"><h1>Az app eltávolítva</h1><p>Ha újra szükséged lesz rá, futtasd ismét a telepítőt.</p></div>
+
+<div data-art="label-path" class="label">Telepítés helye</div>
+<div data-art="field" class="field"></div>
+<div data-art="btn-browse" data-hover class="btn outline" style="width:104px;height:40px;font-size:14px">Tallózás</div>
+<div data-art="check-on" data-hover class="check on"><i><svg width="12" height="12" stroke-width="2" style="color:#fff"><path d="M2 6.5l2.5 2.5L10 3.5"/></svg></i>Parancsikon az asztalon</div>
+<div data-art="check-off" data-hover class="check"><i></i>Parancsikon az asztalon</div>
+<div data-art="btn-install" data-hover class="btn primary" style="width:380px">Telepítés</div>
+<div data-art="btn-launch" data-hover class="btn primary" style="width:244px">SCKK Manager indítása</div>
+<div data-art="btn-close" data-hover class="btn outline" style="width:124px">Bezárás</div>
+<div data-art="btn-close-wide" data-hover class="btn outline" style="width:380px">Bezárás</div>
+<div data-art="btn-uninstall" data-hover class="btn primary" style="width:244px">Eltávolítás</div>
+<div data-art="btn-cancel" data-hover class="btn outline" style="width:124px">Mégse</div>
+<div data-art="win-min" data-hover class="win"><svg width="14" height="14" stroke-width="1.2"><path d="M2 7h10"/></svg></div>
+<div data-art="win-close" data-hover class="win close"><svg width="14" height="14" stroke-width="1.2"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></div>
+</body>
+</html>
