@@ -45,7 +45,7 @@ fi
 [[ "$(discord_status "$TOKEN" guilds/1576221906284056777)" == 200 ]] || fail "A bot nincs bent az SCKK Discord szerveren. Előbb hívd meg."
 
 # ── API ──────────────────────────────────────────────────────────────────────
-PHP_FILES=(core.php auth.php bot.php init.php api.php)
+PHP_FILES=(core.php auth.php bot.php office.php fleet.php init.php api.php)
 for file in "${PHP_FILES[@]}"; do
   docker exec -i sckk-api php -l < "$SRC/server-api/$file" >/dev/null || fail "Hibás PHP fájl: $file"
 done
@@ -92,10 +92,27 @@ restore() {
   cat "$BACKUP/config.php" > "$CONFIG"
   fail "$1 A régi API-t visszaállítottam."
 }
+install_php() { cp "$SRC/server-api/$1" "$API_DIR/$1"; chmod 644 "$API_DIR/$1"; }
+# Előbb az új táblák és oszlopok, mert az új auth.php már számít rájuk
+install_php core.php
+install_php init.php
+# A mappa helye a konténerben a csatolástól függ, ezért ott keressük, ahol az imént bemásolt init.php látszik
+INIT_PATH=""
+while IFS= read -r dir; do
+  [[ -n "$dir" ]] || continue
+  if docker exec sckk-api grep -q fleet_vehicles "$dir/init.php" </dev/null 2>/dev/null; then INIT_PATH="$dir/init.php"; break; fi
+done < <(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' sckk-api)
+if [[ -z "$INIT_PATH" ]]; then
+  docker inspect -f '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}' sckk-api >&2
+  restore "Az új init.php nem látszik a konténerben."
+fi
+INIT_RESULT="$(docker exec sckk-api php "$INIT_PATH" 2>&1)" || { echo "$INIT_RESULT" >&2; restore "Az adatbázis frissítése nem futott le."; }
+if [[ "$INIT_RESULT" != *'"success":true'* || "$INIT_RESULT" == *'"status":"error"'* ]]; then
+  echo "$INIT_RESULT" >&2
+  restore "Az adatbázis frissítése hibát adott."
+fi
 # Az új api.php a többi fájlra épül, ezért utoljára kerül be. A cat megtartja a config.php jogosultságait.
-for file in core.php auth.php bot.php init.php; do
-  cp "$SRC/server-api/$file" "$API_DIR/$file"; chmod 644 "$API_DIR/$file"
-done
+for file in bot.php office.php fleet.php auth.php; do install_php "$file"; done
 cat "$NEW_CONFIG" > "$CONFIG"
 cp "$SRC/server-api/api.php" "$API_DIR/api.php"
 sleep 3 # a PHP gyorsítótára ennyi időn belül észreveszi a cserét

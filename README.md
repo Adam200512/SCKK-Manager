@@ -1,7 +1,8 @@
 # SCKK Manager
 
 Electron és React alapú Windows alkalmazás a SeeMTA-n működő SCKK Taxi & Fuvar cég
-adminisztrációjához: fuvarok, taxióra, vontatási kalkulátor, élő térkép, heti zárás.
+adminisztrációjához: fuvarok, taxióra, vontatási kalkulátor, élő térkép, heti zárás, vizsgák,
+számlatömbök, kassza, flotta.
 
 | Mappa | Tartalom |
 | --- | --- |
@@ -69,6 +70,9 @@ Az appban nincs kulcs vagy jelszó. A tag Discorddal lép be, a kapott kódot a 
 szerver dönti el, mit tehet a tag: a szabályok az `ACTION_ACCESS` táblában vannak, ami nincs
 benne, az tilos. A Discord-szerepeket 5 percenként újra ellenőrzi.
 
+A vizsga könyvelés, a számlatömbök és a kassza joga (`DIRECTOR_GRANTED`) az Operatív vezetőnek sem jár
+automatikusan: az Igazgató adja meg a **Felhasználók** menüben.
+
 A bot külön kulcsot használ (`BOT_API_KEY`), ezzel csak a bot műveletei hívhatók. Az 1.2.5-ös és
 régebbi appok közös kulcsa átmenetileg még él. Ha már mindenki frissített, így tiltható le:
 
@@ -86,8 +90,11 @@ appból kért heti zárást. Az adatbázist csak az API-n (`server-api/bot.php`)
 
 - **Telepítés és frissítés:** `powershell -ExecutionPolicy Bypass -File scripts\telepit-bot.ps1`
 - **Discord-beállítás:** a Developer Portalon kell a *Server Members Intent*, a szerveren a
-  *Szerepek kezelése*, *Üzenetek kezelése*, *Tagok kirúgása / kitiltása / időtúllépése* jog, és a bot szerepe legyen a kezelt szerepek fölött.
+  *Szerepek kezelése*, *Csatornák kezelése*, *Üzenetek kezelése*, *Tagok kirúgása / kitiltása / időtúllépése* jog, és a bot szerepe legyen a kezelt szerepek fölött.
 - **Moderáció (vezetőknek):** `/clear`, `/clearchat`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`.
+- **Ticketek:** a `/ticketpanel` kiteszi a nyitó gombot az adott szobába, a `/behiv` behív valakit a
+  ticketbe. A ticket szobák a gomb kategóriájában jönnek létre.
+- **Jármű figyelmeztetések:** a Flotta menüben mentett figyelmeztetést a bot kiírja a `CHANNELS.warnings` szobába.
 - **Heti zárás sablonja:** a szerveren `~/sckk-bot/sablonok/heti-zaras.json`. Mentés után a
   következő kiírás már az újat használja, a telepítés nem írja felül.
 - **Azonosítók (szobák, szerepek):** `server-bot/src/config.js`.

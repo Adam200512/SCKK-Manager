@@ -2,6 +2,9 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 
 const AuthContext = createContext(null);
 
+// Ezek az Operatív vezetőnek sem járnak automatikusan (a szerveren: DIRECTOR_GRANTED az auth.php-ban)
+export const DIRECTOR_GRANTED = ['can_manage_exams', 'can_manage_invoices', 'can_manage_cash'];
+
 export function AuthProvider({ children }) {
   const [user, setUser]               = useState(null);
   const [permissions, setPermissions] = useState(null);
@@ -130,7 +133,7 @@ export function AuthProvider({ children }) {
   const hasPermission = useCallback((perm) => {
     if (!user) return false;
     if (user.rank === 'Igazgató') return true;
-    if (user.rank === 'Operatív vezető') return true;
+    if (user.rank === 'Operatív vezető' && !DIRECTOR_GRANTED.includes(perm)) return true;
     return permissions?.[perm] === 1 || permissions?.[perm] === true;
   }, [user, permissions]);
 

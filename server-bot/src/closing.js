@@ -98,4 +98,4 @@ async function postPending(client, api, log = console) {
   return true;
 }
 
-module.exports = { renderClosing, postPending, TEMPLATE };
+module.exports = { renderClosing, postPending, plain, TEMPLATE };

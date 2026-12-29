@@ -20,6 +20,10 @@ import UpdatesPage from './pages/UpdatesPage.jsx';
 import TowCalculatorPage from './pages/TowCalculatorPage.jsx';
 import AdminTowPrices from './pages/AdminTowPrices.jsx';
 import LiveMapPage from './pages/LiveMapPage.jsx';
+import AdminExams from './pages/AdminExams.jsx';
+import AdminInvoiceBooks from './pages/AdminInvoiceBooks.jsx';
+import AdminCash from './pages/AdminCash.jsx';
+import FleetPage from './pages/FleetPage.jsx';
 import RidePrompt from './components/RidePrompt.jsx';
 import { TaxiMeterProvider } from './context/TaxiMeterContext.jsx';
 import { LiveMapProvider } from './context/LiveMapContext.jsx';
@@ -59,6 +63,13 @@ function RequireAdmin({ children }) {
   const { user, loading, isAdmin } = useAuth();
   if (loading) return null;
   if (!user || !isAdmin()) return <Navigate to="/" replace />;
+  return children;
+}
+
+function RequirePermission({ permission, children }) {
+  const { user, loading, hasPermission } = useAuth();
+  if (loading) return null;
+  if (!user || !hasPermission(permission)) return <Navigate to="/" replace />;
   return children;
 }
 
@@ -128,6 +139,10 @@ export default function App() {
               <Route path="/admin/paintjob" element={<RequireAdmin><AdminPaintjob /></RequireAdmin>} />
               <Route path="/admin/triplog" element={<RequireAdmin><AdminTripLog /></RequireAdmin>} />
               <Route path="/overlay" element={<OverlayPage />} />
+              <Route path="/admin/exams" element={<RequirePermission permission="can_manage_exams"><AdminExams /></RequirePermission>} />
+              <Route path="/admin/invoice-books" element={<RequirePermission permission="can_manage_invoices"><AdminInvoiceBooks /></RequirePermission>} />
+              <Route path="/admin/cash" element={<RequirePermission permission="can_manage_cash"><AdminCash /></RequirePermission>} />
+              <Route path="/admin/fleet" element={<RequirePermission permission="can_edit_vehicles"><FleetPage /></RequirePermission>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

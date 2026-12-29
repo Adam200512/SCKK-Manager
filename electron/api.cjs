@@ -230,6 +230,35 @@ const api = {
   livemapUpdate: (userId, division, position) =>
     request('livemap_update', {}, { user_id: userId, division, position }),
 
+  // Vizsgák
+  examsList: () => request('exams_list'),
+  examSave: (exam) => request('exam_save', {}, exam),
+  examDelete: (id) => request('exam_delete', {}, { id }),
+
+  // Számlatömbök
+  invoiceBooksList: () => request('invoice_books_list'),
+  invoiceBookAdd: (memberId, bookNumber) =>
+    request('invoice_book_add', {}, { member_id: memberId, book_number: bookNumber }),
+  invoiceBookArchive: (id, archived) => request('invoice_book_archive', {}, { id, archived }),
+  invoiceEntries: (bookId) => request('invoice_entries', {}, { book_id: bookId }),
+  invoiceEntryAdd: (entry) => request('invoice_entry_add', {}, entry),
+  invoiceEntryDelete: (id) => request('invoice_entry_delete', {}, { id }),
+
+  // Kassza
+  cashList: (from, to) => request('cash_list', {}, { from, to }),
+  cashSave: (entry) => request('cash_save', {}, entry),
+  cashImage: (id) => request('cash_image', {}, { id }),
+  cashDelete: (id) => request('cash_delete', {}, { id }),
+
+  // Flotta
+  fleetList: () => request('fleet_list'),
+  fleetSave: (vehicle) => request('fleet_save', {}, vehicle),
+  fleetDelete: (id) => request('fleet_delete', {}, { id }),
+  fleetWarningAdd: (vehicleId, reason) =>
+    request('fleet_warning_add', {}, { vehicle_id: vehicleId, reason }),
+  fleetWarningDelete: (id) => request('fleet_warning_delete', {}, { id }),
+  fleetWarningStatus: (id) => request('fleet_warning_status', {}, { id }),
+
   // Paintjob
   paintjobApply: (userId, monthYear) =>
     request('paintjob_apply', {}, { user_id: userId, month_year: monthYear }),

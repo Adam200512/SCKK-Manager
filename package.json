@@ -2,7 +2,7 @@
   "name": "sckk-app",
   "productName": "SCKK Manager",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "SCKK Taxi & Fuvar Management System",
   "author": "SCKK",
   "main": "electron/main.cjs",

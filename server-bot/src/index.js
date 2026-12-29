@@ -3,11 +3,13 @@ const { GUILD_ID, JOIN_ROLE } = require('./config');
 const { createApi } = require('./api');
 const { createSync } = require('./sync');
 const { ensurePanel, handleInteraction } = require('./panel');
-const { registerCommands, handleModeration } = require('./moderation');
+const moderation = require('./moderation');
+const tickets = require('./tickets');
 const { postPending } = require('./closing');
+const { postWarning } = require('./warnings');
 
 const FULL_SYNC_MS = 10 * 60 * 1000;
-const CLOSING_POLL_MS = 5000;
+const POST_POLL_MS = 5000;
 
 for (const name of ['DISCORD_BOT_TOKEN', 'API_URL', 'API_KEY']) {
   if (!process.env[name]) {
@@ -37,19 +39,22 @@ client.once(Events.ClientReady, async () => {
 
   client.on(Events.InteractionCreate, (interaction) => {
     handleInteraction(interaction, guild).catch(report('panel'));
-    handleModeration(interaction, guild).catch(report('mod'));
+    moderation.handleModeration(interaction, guild).catch(report('mod'));
+    tickets.handleTickets(interaction, guild).catch(report('ticket'));
   });
-  await registerCommands(guild).catch(report('mod'));
+  await guild.commands.set([...moderation.COMMANDS, ...tickets.COMMANDS]).catch(report('commands'));
   await ensurePanel(client).catch(report('panel'));
 
   sync.fullSync(guild);
   setInterval(() => sync.fullSync(guild), FULL_SYNC_MS);
 
-  const pollClosing = async () => {
+  // Az appból kért kiírások: heti zárás és jármű figyelmeztetés
+  const pollPosts = async () => {
     await postPending(client, api).catch(report('closing'));
-    setTimeout(pollClosing, CLOSING_POLL_MS);
+    await postWarning(client, api).catch(report('warning'));
+    setTimeout(pollPosts, POST_POLL_MS);
   };
-  pollClosing();
+  pollPosts();
 });
 
 client.on(Events.GuildMemberAdd, async (member) => {

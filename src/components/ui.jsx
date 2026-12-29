@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { AlertCircle, CheckCircle2, ExternalLink, Info, Loader2, User } from 'lucide-react';
 
 export function Page({ title, subtitle, actions, children }) {
@@ -123,15 +124,40 @@ export function Rank({ rank }) {
   );
 }
 
-export function Dialog({ title, children, actions }) {
+export function Dialog({ title, children, actions, wide = false }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-      <div role="dialog" aria-modal="true" aria-label={title} className="m-auto w-full max-w-md rounded bg-panel p-7">
+      <div role="dialog" aria-modal="true" aria-label={title} className={`m-auto w-full ${wide ? 'max-w-3xl' : 'max-w-md'} rounded bg-panel p-7`}>
         <h2 className="font-display text-2xl font-semibold">{title}</h2>
         {children}
         <div className="mt-7 flex justify-end gap-2">{actions}</div>
       </div>
     </div>
+  );
+}
+
+// Címke és beviteli mező; a gyerek kapja meg az id-t: {(id) => <input id={id} … />}
+export function Field({ label, className = '', children }) {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="label">{label}</label>
+      {children(id)}
+    </div>
+  );
+}
+
+export function RowButton({ icon: Icon, label, danger = false, ...props }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={`rounded p-1.5 align-middle text-muted transition-colors hover:bg-raised ${danger ? 'hover:text-bad' : 'hover:text-fg'}`}
+      {...props}
+    >
+      <Icon size={15} />
+    </button>
   );
 }
 

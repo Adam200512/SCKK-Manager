@@ -1,5 +1,5 @@
 <?php
-// Az adatbázis táblái. Csak parancssorból fut: docker exec sckk-api php /var/www/html/SCKK-APP/init.php
+// Az adatbázis táblái. Csak parancssorból fut: a setup-sckk-bot.sh futtatja a konténerben
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__ . '/core.php';
 
@@ -30,6 +30,9 @@ $tables = [
     can_manage_weekly_payments TINYINT(1) DEFAULT 0,
     can_manage_paintjob TINYINT(1) DEFAULT 0,
     can_edit_vehicles TINYINT(1) DEFAULT 0,
+    can_manage_exams TINYINT(1) DEFAULT 0,
+    can_manage_invoices TINYINT(1) DEFAULT 0,
+    can_manage_cash TINYINT(1) DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -139,17 +142,126 @@ $tables = [
     last_seen DATETIME NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 )",
+
+// Vizsgák. A vizsgáztató nevét is eltesszük, hogy névváltás után is az eredeti maradjon.
+"CREATE TABLE IF NOT EXISTS exams (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    examinee_name VARCHAR(100) NOT NULL,
+    exam_date DATETIME NOT NULL,
+    exam_type VARCHAR(16) NOT NULL,
+    theory_passed TINYINT(1) NOT NULL,
+    theory_score TINYINT UNSIGNED NULL,
+    practical_passed TINYINT(1) NULL,
+    practical_score TINYINT UNSIGNED NULL,
+    examiner_id INT NOT NULL,
+    examiner_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) DEFAULT CHARSET=utf8mb4",
+
+// Számlatömbök. active_user_id: aktív tömbnél a tag, archivált tömbnél NULL,
+// így az egyedi index miatt egy tagnak egyszerre csak egy aktív tömbje lehet.
+"CREATE TABLE IF NOT EXISTS invoice_books (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    active_user_id INT NULL,
+    book_number VARCHAR(50) NOT NULL,
+    issued_by INT NOT NULL,
+    issued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    archived_at DATETIME NULL,
+    UNIQUE KEY uniq_active (active_user_id),
+    UNIQUE KEY uniq_number (book_number),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) DEFAULT CHARSET=utf8mb4",
+
+// Heti leadások: a legutóbbi leadás óta beírt bevétel és számlák száma
+"CREATE TABLE IF NOT EXISTS invoice_entries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    book_id INT NOT NULL,
+    entry_date DATE NOT NULL,
+    revenue DECIMAL(12,2) NOT NULL,
+    invoice_count INT NOT NULL,
+    created_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (book_id) REFERENCES invoice_books(id) ON DELETE CASCADE
+) DEFAULT CHARSET=utf8mb4",
+
+// Kassza
+"CREATE TABLE IF NOT EXISTS cash_entries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    kind VARCHAR(8) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    entry_date DATE NOT NULL,
+    notes VARCHAR(1000) NULL,
+    created_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_date (entry_date)
+) DEFAULT CHARSET=utf8mb4",
+
+// Külön táblában, hogy a tételek listázása ne olvassa be a képeket
+"CREATE TABLE IF NOT EXISTS cash_images (
+    entry_id INT PRIMARY KEY,
+    mime VARCHAR(32) NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    FOREIGN KEY (entry_id) REFERENCES cash_entries(id) ON DELETE CASCADE
+) DEFAULT CHARSET=utf8mb4",
+
+// Flotta. A tuningok szövegek, mert a fokozatok nevei a játéktól függnek.
+"CREATE TABLE IF NOT EXISTS fleet_vehicles (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ownership VARCHAR(8) NOT NULL,
+    division VARCHAR(16) NOT NULL,
+    model VARCHAR(100) NOT NULL,
+    vin VARCHAR(50) NULL,
+    license_plate VARCHAR(20) NOT NULL,
+    owner VARCHAR(100) NULL,
+    tuning_engine VARCHAR(50) NULL,
+    tuning_gearbox VARCHAR(50) NULL,
+    tuning_tires VARCHAR(50) NULL,
+    tuning_brakes VARCHAR(50) NULL,
+    tuning_turbo VARCHAR(50) NULL,
+    tuning_ecu VARCHAR(50) NULL,
+    tuning_suspension VARCHAR(50) NULL,
+    tuning_backfire VARCHAR(50) NULL,
+    tuning_weight VARCHAR(50) NULL,
+    airride TINYINT(1) NOT NULL DEFAULT 0,
+    radar VARCHAR(16) NOT NULL DEFAULT 'nincs',
+    paintjob VARCHAR(16) NOT NULL DEFAULT 'nincs',
+    registration_until DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) DEFAULT CHARSET=utf8mb4",
+
+// Figyelmeztetések. A post_status mutatja, hogy a bot kiírta-e a Discordra.
+"CREATE TABLE IF NOT EXISTS fleet_warnings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    vehicle_id INT NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    issued_by INT NOT NULL,
+    issuer_name VARCHAR(100) NOT NULL,
+    issued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    post_status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    message_id VARCHAR(32) NULL,
+    post_error VARCHAR(500) NULL,
+    INDEX idx_post (post_status),
+    FOREIGN KEY (vehicle_id) REFERENCES fleet_vehicles(id) ON DELETE CASCADE
+) DEFAULT CHARSET=utf8mb4",
 ];
+
+// Meglévő adatbázisban a később bevezetett jogok oszlopai
+foreach (['can_manage_exams', 'can_manage_invoices', 'can_manage_cash'] as $column) {
+    $tables[] = "ALTER TABLE admin_permissions ADD COLUMN IF NOT EXISTS $column TINYINT(1) DEFAULT 0";
+}
 
 $results = [];
 foreach ($tables as $sql) {
     try {
         $db->exec($sql);
         // Extract table name for feedback
-        preg_match('/CREATE TABLE IF NOT EXISTS (\w+)/', $sql, $m);
+        preg_match('/TABLE (?:IF NOT EXISTS )?(\w+)/', $sql, $m);
         $results[] = ['table' => $m[1] ?? '?', 'status' => 'ok'];
     } catch (Exception $e) {
-        preg_match('/CREATE TABLE IF NOT EXISTS (\w+)/', $sql, $m);
+        preg_match('/TABLE (?:IF NOT EXISTS )?(\w+)/', $sql, $m);
         $results[] = ['table' => $m[1] ?? '?', 'status' => 'error', 'msg' => $e->getMessage()];
     }
 }

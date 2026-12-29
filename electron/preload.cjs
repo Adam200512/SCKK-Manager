@@ -118,6 +118,34 @@ contextBridge.exposeInMainWorld('electron', {
   getWeeklyClosing: (weekStart) => ipcRenderer.invoke('closing:weekly', weekStart),
   postWeeklyClosing: (weekStart) => ipcRenderer.invoke('closing:post', weekStart),
 
+  // Vizsgák
+  listExams: () => ipcRenderer.invoke('exams:list'),
+  saveExam: (exam) => ipcRenderer.invoke('exams:save', exam),
+  deleteExam: (id) => ipcRenderer.invoke('exams:delete', id),
+  saveExamPdf: (exam) => ipcRenderer.invoke('exams:pdf', exam),
+
+  // Számlatömbök
+  listInvoiceBooks: () => ipcRenderer.invoke('invoices:books'),
+  addInvoiceBook: (memberId, bookNumber) => ipcRenderer.invoke('invoices:addBook', { memberId, bookNumber }),
+  archiveInvoiceBook: (id, archived) => ipcRenderer.invoke('invoices:archive', { id, archived }),
+  listInvoiceEntries: (bookId) => ipcRenderer.invoke('invoices:entries', bookId),
+  addInvoiceEntry: (entry) => ipcRenderer.invoke('invoices:addEntry', entry),
+  deleteInvoiceEntry: (id) => ipcRenderer.invoke('invoices:deleteEntry', id),
+
+  // Kassza
+  listCash: (from, to) => ipcRenderer.invoke('cash:list', { from, to }),
+  saveCash: (entry) => ipcRenderer.invoke('cash:save', entry),
+  getCashImage: (id) => ipcRenderer.invoke('cash:image', id),
+  deleteCash: (id) => ipcRenderer.invoke('cash:delete', id),
+
+  // Flotta
+  listFleet: () => ipcRenderer.invoke('fleet:list'),
+  saveFleetVehicle: (vehicle) => ipcRenderer.invoke('fleet:save', vehicle),
+  deleteFleetVehicle: (id) => ipcRenderer.invoke('fleet:delete', id),
+  addFleetWarning: (vehicleId, reason) => ipcRenderer.invoke('fleet:addWarning', { vehicleId, reason }),
+  deleteFleetWarning: (id) => ipcRenderer.invoke('fleet:deleteWarning', id),
+  waitFleetWarningPost: (id) => ipcRenderer.invoke('fleet:warningPosted', id),
+
   // Vontatás
   listTowPrices: () => ipcRenderer.invoke('tow:pricesList'),
   saveTowPrices: (prices) => ipcRenderer.invoke('tow:pricesSave', prices),

@@ -19,6 +19,9 @@ function createApi({ url, key, fetchImpl = fetch }) {
     nextClosing: async () => (await call('bot_closing_next')).post,
     closingDone: (id, messageId) => call('bot_closing_done', { id, message_id: messageId }),
     closingFailed: (id, error) => call('bot_closing_done', { id, error }),
+    nextWarning: async () => (await call('bot_warning_next')).warning,
+    warningDone: (id, messageId) => call('bot_warning_done', { id, message_id: messageId }),
+    warningFailed: (id, error) => call('bot_warning_done', { id, error }),
   };
 }
 

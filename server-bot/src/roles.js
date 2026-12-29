@@ -35,4 +35,4 @@ function rolesAfterFire(roleIds) {
   return [...kept, JOIN_ROLE];
 }
 
-module.exports = { isEmployee, isLeader, isDirector, rankOf, divisionsOf, rolesAfterHire, rolesAfterFire };
+module.exports = { LEADER_ROLES, isEmployee, isLeader, isDirector, rankOf, divisionsOf, rolesAfterHire, rolesAfterFire };

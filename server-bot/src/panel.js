@@ -29,8 +29,11 @@ function panelMessage() {
   };
 }
 
-const isPanel = (message, botId) => message.author.id === botId &&
-  message.components.some((row) => row.components?.some((c) => c.customId === HIRE));
+const hasButton = (message, botId, matches) => message.author.id === botId &&
+  message.components.some((row) => row.components?.some((c) => c.customId && matches(c.customId)));
+const isPanel = (message, botId) => hasButton(message, botId, (id) => id === HIRE);
+// A bot bármely működő gombja (személyzeti panel, ticketek): ezeket a /clear meghagyja
+const isControl = (message, botId) => hasButton(message, botId, (id) => id.startsWith('sckk:'));
 
 // Újraindításkor a meglévő panelt frissíti, nem tesz ki másikat
 async function ensurePanel(client) {
@@ -131,4 +134,4 @@ async function handleInteraction(interaction, guild, log = console) {
   }
 }
 
-module.exports = { ensurePanel, isPanel, handleInteraction, panelMessage, hireModal, fireModal, HIRE, FIRE };
+module.exports = { ensurePanel, isControl, handleInteraction, panelMessage, hireModal, fireModal, HIRE, FIRE };

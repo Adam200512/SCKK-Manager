@@ -5,6 +5,7 @@ const GUILD_ID = '1576221906284056777';
 const CHANNELS = {
   panel: '1586004127203463349',   // Felvétel / Kirúgás gombok
   closing: '1586004742088294430', // heti zárások
+  warnings: '1587574985625436261', // jármű figyelmeztetések
 };
 
 const JOIN_ROLE = '1576228673957273640';   // belépéskor automatikusan jár

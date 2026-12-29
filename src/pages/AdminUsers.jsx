@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { DIRECTOR_GRANTED, useAuth } from '../context/AuthContext.jsx';
 import { ChevronDown } from 'lucide-react';
 import { Avatar, Empty, Loading, Notice, Page, Rank, Spinner, Status } from '../components/ui.jsx';
 
@@ -11,7 +11,10 @@ const PERMISSIONS = [
   { key: 'can_view_all_trips', label: 'Összes fuvar megtekintése' },
   { key: 'can_manage_weekly_payments', label: 'Heti befizetések kezelése' },
   { key: 'can_manage_paintjob', label: 'Paintjob kérelmek kezelése' },
-  { key: 'can_edit_vehicles', label: 'Járművek szerkesztése' },
+  { key: 'can_edit_vehicles', label: 'Járművek és flotta kezelése' },
+  { key: 'can_manage_exams', label: 'Vizsga könyvelés' },
+  { key: 'can_manage_invoices', label: 'Számlatömbök kezelése' },
+  { key: 'can_manage_cash', label: 'Kassza kezelése' },
 ];
 
 function UserRow({ u, currentUser, canEditVehicles }) {
@@ -21,14 +24,7 @@ function UserRow({ u, currentUser, canEditVehicles }) {
     rank: u.rank || 'Tanuló Sofőr',
     is_active: u.is_active !== undefined ? !!u.is_active : true,
   });
-  const [perms, setPerms] = useState({
-    can_manage_users: !!u.can_manage_users,
-    can_manage_tariffs: !!u.can_manage_tariffs,
-    can_view_all_trips: !!u.can_view_all_trips,
-    can_manage_weekly_payments: !!u.can_manage_weekly_payments,
-    can_manage_paintjob: !!u.can_manage_paintjob,
-    can_edit_vehicles: !!u.can_edit_vehicles,
-  });
+  const [perms, setPerms] = useState(() => Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!u[key]])));
   const [vehicleForm, setVehicleForm] = useState({
     vehicleName: u.vehicle_name || '',
     vehicleType: u.vehicle_type || 'céges',
@@ -39,15 +35,19 @@ function UserRow({ u, currentUser, canEditVehicles }) {
   const [saveError, setSaveError] = useState('');
 
   const isDirector = currentUser?.rank === 'Igazgató';
-  const isAdminUser = u.rank === 'Igazgató' || u.rank === 'Operatív vezető';
+  const isLeader = u.rank === 'Operatív vezető';
+  // Az Operatív vezetőnek csak azt kell külön megadni, ami a rangjával nem jár
+  const grantable = isLeader ? PERMISSIONS.filter(({ key }) => DIRECTOR_GRANTED.includes(key)) : PERMISSIONS;
+  const canGrant = isDirector && u.rank !== 'Igazgató';
 
   const handleSave = async () => {
     setSaving(true);
     setSaveError('');
     try {
       await window.electron.updateUser(u.id, form);
-      if (isDirector && !isAdminUser) {
-        await window.electron.updatePermissions(u.id, perms);
+      if (canGrant) {
+        const result = await window.electron.updatePermissions(u.id, perms);
+        if (!result?.success) throw new Error(result?.error || 'A jogosultságok mentése nem sikerült.');
       }
       const vehicleChanged = vehicleForm.vehicleName !== (u.vehicle_name || '') ||
         vehicleForm.vehicleType !== (u.vehicle_type || 'céges') ||
@@ -169,12 +169,12 @@ function UserRow({ u, currentUser, canEditVehicles }) {
             </div>
           ) : null}
 
-          {/* Permissions — only Igazgató can set, only for non-admin users */}
-          {isDirector && !isAdminUser && (
+          {/* Jogot csak Igazgató adhat, Igazgatónak nem kell */}
+          {canGrant && (
             <div>
               <h3 className="mb-3 text-sm font-semibold">Admin jogosultságok</h3>
               <div className="grid grid-cols-2 gap-x-5 gap-y-2.5">
-                {PERMISSIONS.map((p) => (
+                {grantable.map((p) => (
                   <label key={p.key} className="flex cursor-pointer items-center gap-2.5 text-sm text-soft">
                     <input
                       type="checkbox"
@@ -189,8 +189,11 @@ function UserRow({ u, currentUser, canEditVehicles }) {
             </div>
           )}
 
-          {isAdminUser && (
+          {u.rank === 'Igazgató' && (
             <Notice>Ez a felhasználó rang alapján teljes admin jogokkal rendelkezik.</Notice>
+          )}
+          {isLeader && (
+            <Notice>A többi admin jog a rangjával jár. A vizsga könyvelés, a számlatömbök és a kassza jogát az Igazgató adja meg.</Notice>
           )}
 
           {saveError && <Notice tone="bad">{saveError}</Notice>}

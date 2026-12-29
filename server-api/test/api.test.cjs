@@ -190,6 +190,126 @@ test('vezetői műveletek a belépett vezető nevében futnak', async () => {
   assert.ok((await call('tow_prices_save', { token, body: { prices: [{ zone_key: 'A', depot_key: 'B', price: 5 }] } })).data.success);
 });
 
+const grant = (id, permissions) => call('user_update_permissions', { token: users.igazgato.token, body: { user_id: id, permissions } });
+
+test('vizsga, számlatömb, kassza: Operatív vezető sem éri el, csak akinek az Igazgató megadja', async () => {
+  const { token, user } = users.vezeto;
+  for (const action of ['exams_list', 'exam_save', 'invoice_books_list', 'invoice_book_add', 'cash_list', 'cash_save']) {
+    assert.equal((await call(action, { token, body: {} })).status, 403, action);
+    assert.equal((await call(action, { token: users.sofor.token, body: {} })).status, 403, action);
+    assert.notEqual((await call(action, { token: users.igazgato.token, body: {} })).status, 403, action);
+  }
+  assert.ok((await grant(user.id, { can_manage_exams: true })).data.success);
+  assert.ok((await call('exams_list', { token })).data.success);
+  assert.equal((await call('cash_list', { token, body: {} })).status, 403);
+  // Régebbi app mentése (az új jogok nélkül) nem veszi el az újat
+  await grant(user.id, { can_manage_users: false });
+  assert.ok((await call('exams_list', { token })).data.success);
+  assert.equal((await call('fleet_list', { token: users.sofor.token })).status, 403);
+  assert.ok((await call('fleet_list', { token })).data.success);
+});
+
+test('vizsga: a vizsgáztató a belépett tag, flottakezelőnél nincs gyakorlat, másét csak Igazgató törli', async () => {
+  const { token, user } = users.vezeto;
+  const exam = { examinee_name: 'Teszt Elek', exam_date: '2026-12-29T18:30', exam_type: 'sofor',
+    theory_passed: true, theory_score: 85, practical_passed: false, actor_user_id: 1, examiner_id: 1 };
+  const saved = (await call('exam_save', { token, body: exam })).data.exam;
+  assert.deepEqual([saved.examiner_id, saved.examiner_name, saved.exam_date, saved.theory_score, saved.practical_passed],
+    [user.id, 'vezeto', '2026-12-29 18:30:00', 85, 0]);
+  const fleet = (await call('exam_save', { token, body: { ...exam, exam_type: 'ov_flotta', practical_passed: true } })).data.exam;
+  assert.equal(fleet.practical_passed, null);
+  for (const bad of [{ examinee_name: ' ' }, { exam_type: 'x' }, { exam_date: '2026-02-31T10:00' }, { theory_passed: null },
+    { practical_passed: undefined }, { theory_score: 101 }]) {
+    assert.equal((await call('exam_save', { token, body: { ...exam, ...bad } })).status, 400, JSON.stringify(bad));
+  }
+  const other = (await call('exam_save', { token: users.igazgato.token, body: exam })).data.exam;
+  assert.equal((await call('exam_delete', { token, body: { id: other.id } })).status, 403);
+  assert.ok((await call('exam_delete', { token, body: { id: saved.id } })).data.success);
+  assert.ok((await call('exam_delete', { token: users.igazgato.token, body: { id: fleet.id } })).data.success);
+});
+
+test('számlatömb: egy aktív tömb tagonként, leadás, archiválás, visszaállítás', async () => {
+  const { token } = users.igazgato;
+  const add = (member_id, book_number) => call('invoice_book_add', { token, body: { member_id, book_number } });
+  const books = async () => (await call('invoice_books_list', { token })).data.books;
+  assert.ok((await add(users.sofor.user.id, 'T-001')).data.success);
+  assert.match((await add(users.sofor.user.id, 'T-002')).data.error, /már van aktív/);
+  assert.match((await add(users.masik.user.id, 'T-001')).data.error, /Ezzel a számmal/);
+  assert.equal((await add(99999, 'T-003')).status, 400);
+  const id = (await books())[0].id;
+  const entry = { book_id: id, entry_date: '2026-12-28', revenue: 1500.5, invoice_count: 12 };
+  assert.ok((await call('invoice_entry_add', { token, body: entry })).data.success);
+  assert.ok((await call('invoice_entry_add', { token, body: { ...entry, revenue: 100, invoice_count: 3 } })).data.success);
+  assert.equal((await call('invoice_entry_add', { token, body: { ...entry, revenue: -1 } })).status, 400);
+  const [book] = await books();
+  assert.deepEqual([book.revenue, book.invoice_count, book.entry_count, book.last_entry_date], [1600.5, 15, 2, '2026-12-28']);
+
+  assert.ok((await call('invoice_book_archive', { token, body: { id, archived: true } })).data.success);
+  assert.equal((await call('invoice_entry_add', { token, body: entry })).status, 400);
+  const { entries } = (await call('invoice_entries', { token, body: { book_id: id } })).data;
+  assert.equal(entries.length, 2);
+  assert.equal((await call('invoice_entry_delete', { token, body: { id: entries[0].id } })).status, 400);
+  assert.ok((await add(users.sofor.user.id, 'T-002')).data.success);
+  assert.equal((await call('invoice_book_archive', { token, body: { id, archived: false } })).status, 400);
+  assert.equal((await books()).filter((b) => b.archived_at === null).length, 1);
+});
+
+test('kassza: időszak, nyitó egyenleg, kép megmarad, cserélhető és törölhető', async () => {
+  const { token } = users.igazgato;
+  const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const save = (body) => call('cash_save', { token, body });
+  const list = async () => (await call('cash_list', { token, body: { from: '2026-12-01', to: '2026-12-31' } })).data;
+  const income = { kind: 'income', name: 'Leadás', amount: 1000, entry_date: '2026-12-10', notes: '' };
+  assert.ok((await save({ ...income, entry_date: '2026-11-30' })).data.success);
+  assert.ok((await save({ ...income, image })).data.success);
+  assert.ok((await save({ ...income, kind: 'expense', name: 'Tankolás', amount: 250.75 })).data.success);
+  let data = await list();
+  assert.equal(data.opening, 1000);
+  assert.deepEqual(data.entries.map((e) => [e.name, e.amount, e.has_image]), [['Tankolás', 250.75, 0], ['Leadás', 1000, 1]]);
+  const { id } = data.entries[1];
+  assert.ok((await save({ ...income, id, amount: 1100 })).data.success);
+  assert.equal((await call('cash_image', { token, body: { id } })).data.image, `data:image/png;base64,${image}`);
+  assert.ok((await save({ ...income, id, image: null })).data.success);
+  assert.equal((await call('cash_image', { token, body: { id } })).status, 404);
+  for (const bad of [{ amount: 0 }, { amount: '5' }, { kind: 'x' }, { image: 'PHNjcmlwdD4=' }, { image: '***' }]) {
+    assert.equal((await save({ ...income, ...bad })).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await save({ ...income, id: 99999 })).status, 404);
+  assert.ok((await call('cash_delete', { token, body: { id } })).data.success);
+  data = await list();
+  assert.equal(data.entries.length, 1);
+});
+
+test('flotta: mentés, szerkesztés, figyelmeztetés a boton keresztül, törlés', async () => {
+  const { token } = users.vezeto;
+  const car = { ownership: 'céges', division: 'VONTATÁS', model: 'Ford F-550', vin: '123', license_plate: 'SCK-001', owner: 'SCKK',
+    tuning_engine: 'Profi', airride: true, radar: 'prémium', paintjob: 'támogatással', registration_until: '2027-01-15' };
+  const list = async () => (await call('fleet_list', { token })).data.vehicles;
+  assert.ok((await call('fleet_save', { token, body: car })).data.success);
+  assert.equal((await call('fleet_save', { token, body: { ...car, radar: 'x' } })).status, 400);
+  const [vehicle] = await list();
+  for (const key of Object.keys(car)) assert.equal(vehicle[key], key === 'airride' ? 1 : car[key], key);
+  assert.ok((await call('fleet_save', { token, body: { ...vehicle, tuning_engine: '', registration_until: '' } })).data.success);
+  assert.deepEqual([(await list())[0].tuning_engine, (await list())[0].registration_until], [null, null]);
+
+  const added = (await call('fleet_warning_add', { token, body: { vehicle_id: vehicle.id, reason: 'Sérült kasztni' } })).data;
+  assert.equal((await call('fleet_warning_add', { token, body: { vehicle_id: 999, reason: 'x' } })).status, 404);
+  const status = async () => (await call('fleet_warning_status', { token, body: { id: added.id } })).data.status;
+  assert.equal(await status(), 'pending');
+  const next = () => call('bot_warning_next', { key: 'bot-kulcs', body: {} });
+  const { warning } = (await next()).data;
+  assert.deepEqual([warning.id, warning.license_plate, warning.issuer_name, warning.warning_number], [added.id, 'SCK-001', 'vezeto', 1]);
+  assert.ok((await call('bot_warning_done', { key: 'bot-kulcs', body: { id: added.id, message_id: '5' } })).data.success);
+  assert.equal(await status(), 'done');
+  assert.equal((await next()).data.warning, null);
+  const [{ warnings }] = await list();
+  assert.equal(warnings[0].reason, 'Sérült kasztni');
+  assert.ok(Math.abs(warnings[0].issued_at - Date.now() / 1000) < 60);
+  assert.equal((await call('fleet_delete', { token: users.sofor.token, body: { id: vehicle.id } })).status, 403);
+  assert.ok((await call('fleet_delete', { token, body: { id: vehicle.id } })).data.success);
+  assert.equal((await list()).length, 0);
+});
+
 test('a bot kulcsa csak a bot műveleteire jó, a régi appok kulcsa átmenetileg él', async () => {
   assert.ok((await call('bot_closing_next', { key: 'bot-kulcs', body: {} })).data.success);
   assert.equal((await call('users_list', { key: 'bot-kulcs' })).status, 401);

@@ -4,7 +4,7 @@ const {
 } = require('discord.js');
 const { isLeader, isDirector } = require('./roles');
 const { roleIdsOf } = require('./sync');
-const { isPanel } = require('./panel');
+const { isControl } = require('./panel');
 
 const CLEAR_ALL = 'sckk:clearchat';
 const NO_PERMISSION = 'Ezt csak Operatív vezető vagy Igazgató használhatja.';
@@ -37,11 +37,12 @@ const COMMANDS = [
   withReason(withUser(command('ban', 'Kitiltás a Discord szerverről'), 'Kit tiltasz ki')),
   withUser(command('unban', 'Kitiltás feloldása'), 'Kinek oldod fel (felhasználó-azonosító is lehet)'),
 ];
+const COMMAND_NAMES = COMMANDS.map((c) => c.name);
 
 // ── Üzenetek törlése ─────────────────────────────────────────────────────────
 
 // A before azonosítónál régebbi üzeneteket törli, a legfrissebbtől visszafelé.
-// A személyzeti panel gombos üzenetét mindig meghagyja.
+// A bot gombos üzeneteit (személyzeti panel, ticketek) mindig meghagyja.
 async function deleteMessages(channel, { limit = Infinity, before, botId, now = Date.now() }) {
   let deleted = 0;
   let cursor = before;
@@ -49,7 +50,7 @@ async function deleteMessages(channel, { limit = Infinity, before, botId, now = 
     const page = await channel.messages.fetch({ limit: 100, before: cursor, cache: false });
     if (page.size === 0) break;
     cursor = page.lastKey();
-    const targets = [...page.values()].filter((m) => !isPanel(m, botId)).slice(0, limit - deleted);
+    const targets = [...page.values()].filter((m) => !isControl(m, botId)).slice(0, limit - deleted);
     const recent = targets.filter((m) => now - m.createdTimestamp < BULK_LIMIT_MS);
     if (recent.length > 1) {
       await channel.bulkDelete(recent.map((m) => m.id));
@@ -156,7 +157,8 @@ function errorText(error) {
 
 async function handleModeration(interaction, guild, log = console) {
   const confirmed = interaction.isButton() && interaction.customId === CLEAR_ALL;
-  if (interaction.guildId !== guild.id || !(confirmed || interaction.isChatInputCommand())) return;
+  const ours = interaction.isChatInputCommand() && COMMAND_NAMES.includes(interaction.commandName);
+  if (interaction.guildId !== guild.id || !(confirmed || ours)) return;
   if (!isLeader(roleIdsOf(interaction.member))) {
     await interaction.reply({ content: NO_PERMISSION, flags: MessageFlags.Ephemeral });
     return;
@@ -182,6 +184,4 @@ async function handleModeration(interaction, guild, log = console) {
   await interaction.editReply(answer).catch((error) => log.error('[mod]', error.message));
 }
 
-const registerCommands = (guild) => guild.commands.set(COMMANDS);
-
-module.exports = { registerCommands, handleModeration, deleteMessages, COMMANDS, CLEAR_ALL };
+module.exports = { handleModeration, deleteMessages, COMMANDS, CLEAR_ALL };

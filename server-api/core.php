@@ -22,6 +22,48 @@ function respond($data, $code = 200) {
     exit;
 }
 
+// ── Bemenet ellenőrzése ──────────────────────────────────────────────────────
+// Hibás értéknél érthető üzenettel, 400-as kóddal leállnak.
+
+function badRequest($message) {
+    respond(['success' => false, 'error' => $message], 400);
+}
+
+// Üres, nem kötelező mezőnél null
+function inputText($body, $field, $label, $max, $required = true) {
+    $value = $body[$field] ?? '';
+    if (!is_string($value)) badRequest("Érvénytelen mező: $label.");
+    $value = trim($value);
+    if ($value === '') {
+        if ($required) badRequest("Kötelező mező: $label.");
+        return null;
+    }
+    if (mb_strlen($value) > $max) badRequest("Túl hosszú mező: $label (legfeljebb $max karakter).");
+    return $value;
+}
+
+function inputChoice($body, $field, $label, $choices) {
+    $value = $body[$field] ?? null;
+    if (!in_array($value, $choices, true)) badRequest("Érvénytelen érték: $label.");
+    return $value;
+}
+
+function inputDate($body, $field, $label, $required = true, $format = 'Y-m-d') {
+    $value = $body[$field] ?? '';
+    if (($value === '' || $value === null) && !$required) return null;
+    $date = is_string($value) ? DateTimeImmutable::createFromFormat("!$format", $value) : false;
+    if (!$date || $date->format($format) !== $value) badRequest("Érvénytelen dátum: $label.");
+    return $value;
+}
+
+function inputNumber($body, $field, $label, $min, $max, $decimals = 0) {
+    $value = $body[$field] ?? null;
+    if ((!is_int($value) && !is_float($value)) || $value < $min || $value > $max) {
+        badRequest("Érvénytelen szám: $label.");
+    }
+    return round($value, $decimals);
+}
+
 function getBody() {
     $body = json_decode(file_get_contents('php://input'), true);
     return is_array($body) ? $body : [];

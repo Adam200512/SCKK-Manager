@@ -1,7 +1,9 @@
+import { Fragment } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Clock, Car, BookOpen, Users, Settings,
-  CreditCard, Paintbrush, LogOut, FileText, User, RefreshCw, Map, ClipboardCheck
+  CreditCard, Paintbrush, LogOut, FileText, User, RefreshCw, Map, ClipboardCheck,
+  GraduationCap, ReceiptText, Wallet, CarFront
 } from 'lucide-react';
 import TowTruckIcon from './TowTruckIcon.jsx';
 import { Avatar } from './ui.jsx';
@@ -9,7 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLiveMap } from '../context/LiveMapContext.jsx';
 
 export default function Sidebar() {
-  const { user, logout, isAdmin, hasDivision } = useAuth();
+  const { user, logout, isAdmin, hasDivision, hasPermission } = useAuth();
   const { onDuty } = useLiveMap();
   const navigate = useNavigate();
 
@@ -39,6 +41,14 @@ export default function Sidebar() {
 
   const group = (label) => <div className="mb-1 mt-4 px-5 text-xs text-muted first:mt-0 max-[860px]:px-0"><span className="max-[860px]:hidden">{label}</span></div>;
 
+  // Külön kiosztható menük: az is látja őket, aki nem vezető, de megkapta a jogot
+  const granted = [
+    ['can_edit_vehicles', '/admin/fleet', CarFront, 'Flotta'],
+    ['can_manage_exams', '/admin/exams', GraduationCap, 'Vizsga Könyvelés'],
+    ['can_manage_invoices', '/admin/invoice-books', ReceiptText, 'Számlatömbök'],
+    ['can_manage_cash', '/admin/cash', Wallet, 'Kassza'],
+  ].filter(([permission]) => hasPermission(permission));
+
   return (
     <aside className="flex w-14 shrink-0 min-[861px]:w-56 flex-col border-r border-line bg-ink">
       <nav className="flex-1 overflow-y-auto py-4">
@@ -65,9 +75,10 @@ export default function Sidebar() {
           </>
         )}
 
+        {(isAdmin() || granted.length > 0) && group('Admin')}
+        {granted.map(([, to, Icon, label]) => <Fragment key={to}>{navItem(to, Icon, label)}</Fragment>)}
         {isAdmin() && (
           <>
-            {group('Admin')}
             {navItem('/admin/users', Users, 'Felhasználók')}
             {navItem('/admin/tariffs', Settings, 'Taxi Tarifák')}
             {navItem('/admin/tow-prices', TowTruckIcon, 'Vontatási Árak')}

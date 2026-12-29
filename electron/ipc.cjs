@@ -2,6 +2,7 @@ const { ipcMain, globalShortcut, desktopCapturer } = require('electron');
 const Store = require('electron-store');
 const api = require('./api.cjs');
 const { loginWithDiscord } = require('./auth.cjs');
+const { saveExamPdf } = require('./exam-pdf.cjs');
 
 const DEFAULT_TAXI_HOTKEYS = {
   start: 'Control+Alt+F6',
@@ -92,6 +93,20 @@ function endSession() {
   currentDivisions = [];
   currentUser = null;
   onDuty = false;
+}
+
+// A bot pár másodpercenként nézi a kiírandókat, ezért röviden megvárjuk az eredményt.
+// posted: false = a kérés rögzítve, de a bot még nem válaszolt
+async function waitForBotPost(fetchStatus) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const result = await fetchStatus().catch(() => null);
+    if (result?.status === 'done') return { success: true, posted: true };
+    if (result?.status === 'failed') {
+      return { success: false, error: `A bot nem tudta kiírni: ${result.post_error}` };
+    }
+  }
+  return { success: true, posted: false };
 }
 
 function setupIPC(mainWindow, overlayWindow) {
@@ -223,23 +238,40 @@ function setupIPC(mainWindow, overlayWindow) {
     }
     return api.weeklyClosing(currentUser.id, weekStart);
   });
-  // A bot pár másodpercenként nézi a sort, ezért röviden megvárjuk az eredményt
   ipcMain.handle('closing:post', async (_, weekStart) => {
     if (!currentUser || !['Igazgató', 'Operatív vezető'].includes(currentUser.rank)) {
       return { success: false, error: 'A heti zárást csak admin írhatja ki.' };
     }
     const queued = await api.closingPost(currentUser.id, weekStart);
     if (!queued?.success) return queued;
-    for (let attempt = 0; attempt < 10; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const result = await api.closingPostStatus(queued.id).catch(() => null);
-      if (result?.status === 'done') return { success: true, posted: true };
-      if (result?.status === 'failed') {
-        return { success: false, error: `A bot nem tudta kiírni: ${result.post_error}` };
-      }
-    }
-    return { success: true, posted: false };
+    return waitForBotPost(() => api.closingPostStatus(queued.id));
   });
+
+  // ── VIZSGÁK, SZÁMLATÖMBÖK, KASSZA, FLOTTA ─────────────────────────────────
+  // A jogosultságot a szerver ellenőrzi
+  ipcMain.handle('exams:list',   () => api.examsList());
+  ipcMain.handle('exams:save',   (_, exam) => api.examSave(exam));
+  ipcMain.handle('exams:delete', (_, id) => api.examDelete(id));
+  ipcMain.handle('exams:pdf',    (_, exam) => saveExamPdf(mainWindow, exam));
+
+  ipcMain.handle('invoices:books',       () => api.invoiceBooksList());
+  ipcMain.handle('invoices:addBook',     (_, { memberId, bookNumber }) => api.invoiceBookAdd(memberId, bookNumber));
+  ipcMain.handle('invoices:archive',     (_, { id, archived }) => api.invoiceBookArchive(id, archived));
+  ipcMain.handle('invoices:entries',     (_, bookId) => api.invoiceEntries(bookId));
+  ipcMain.handle('invoices:addEntry',    (_, entry) => api.invoiceEntryAdd(entry));
+  ipcMain.handle('invoices:deleteEntry', (_, id) => api.invoiceEntryDelete(id));
+
+  ipcMain.handle('cash:list',   (_, { from, to }) => api.cashList(from, to));
+  ipcMain.handle('cash:save',   (_, entry) => api.cashSave(entry));
+  ipcMain.handle('cash:image',  (_, id) => api.cashImage(id));
+  ipcMain.handle('cash:delete', (_, id) => api.cashDelete(id));
+
+  ipcMain.handle('fleet:list',          () => api.fleetList());
+  ipcMain.handle('fleet:save',          (_, vehicle) => api.fleetSave(vehicle));
+  ipcMain.handle('fleet:delete',        (_, id) => api.fleetDelete(id));
+  ipcMain.handle('fleet:addWarning',    (_, { vehicleId, reason }) => api.fleetWarningAdd(vehicleId, reason));
+  ipcMain.handle('fleet:deleteWarning', (_, id) => api.fleetWarningDelete(id));
+  ipcMain.handle('fleet:warningPosted', (_, id) => waitForBotPost(() => api.fleetWarningStatus(id)));
 
   // ── VONTATÁSI ÁRAK ────────────────────────────────────────────────────────
   ipcMain.handle('tow:pricesList', () => api.towPricesList());

@@ -7,7 +7,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $server = (Get-Content (Join-Path $root '.env.deploy') | Select-String '^SERVER_SSH=(.+)$').Matches.Groups[1].Value.Trim()
 $package = Join-Path $env:TEMP 'sckk-bot.tgz'
 
-& "$env:SystemRoot\System32\tar.exe" -czf $package --exclude node_modules --exclude .env --exclude test -C $root server-bot server-api/core.php server-api/auth.php server-api/api.php server-api/bot.php server-api/init.php -C $PSScriptRoot setup-sckk-bot.sh
+& "$env:SystemRoot\System32\tar.exe" -czf $package --exclude node_modules --exclude .env --exclude test -C $root server-bot server-api/core.php server-api/auth.php server-api/api.php server-api/bot.php server-api/office.php server-api/fleet.php server-api/init.php -C $PSScriptRoot setup-sckk-bot.sh
 if ($LASTEXITCODE) { throw 'A csomagolás nem sikerült.' }
 scp -o PubkeyAuthentication=no $package "${server}:sckk-bot.tgz"
 if ($LASTEXITCODE) { throw 'A feltöltés nem sikerült.' }

@@ -20,3 +20,19 @@ export function toDateInput(date) {
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
 }
+
+const MONEY = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2, useGrouping: 'always' });
+
+export const formatMoney = (value) => `${value < 0 ? '-' : ''}$${MONEY.format(Math.abs(value))}`;
+
+// ÉÉÉÉ-HH-NN → helyi dátum (a new Date('ÉÉÉÉ-HH-NN') UTC-ben értelmezné)
+export function parseDay(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+export const formatDay = (value) => (value ? parseDay(value).toLocaleDateString('hu-HU') : '–');
+
+// Unix időbélyeg másodpercben
+export const formatStamp = (seconds) =>
+  new Date(seconds * 1000).toLocaleString('hu-HU', { dateStyle: 'medium', timeStyle: 'short' });

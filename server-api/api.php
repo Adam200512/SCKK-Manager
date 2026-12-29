@@ -2,6 +2,8 @@
 require_once __DIR__ . '/core.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/bot.php';
+require_once __DIR__ . '/office.php';
+require_once __DIR__ . '/fleet.php';
 
 $db     = getDB();
 
@@ -194,8 +196,7 @@ switch ($action) {
     case 'users_list':
         $rows = $db->query(
             "SELECT u.*, v.vehicle_name, v.vehicle_type, v.license_plate,
-                    ap.can_manage_users, ap.can_manage_tariffs, ap.can_view_all_trips,
-                    ap.can_manage_weekly_payments, ap.can_manage_paintjob, ap.can_edit_vehicles
+                    ap." . implode(', ap.', PERMISSIONS) . "
              FROM users u
              INNER JOIN (SELECT MIN(id) AS id FROM users GROUP BY discord_id) canonical_users ON canonical_users.id = u.id
              LEFT JOIN vehicles v ON v.user_id = u.id
@@ -224,22 +225,13 @@ switch ($action) {
         respond(['success' => true]);
 
     case 'user_update_permissions':
-        $p = $body['permissions'];
-        $stmt = $db->prepare(
-            "UPDATE admin_permissions SET
-                can_manage_users=:u, can_manage_tariffs=:t, can_view_all_trips=:v,
-                can_manage_weekly_payments=:w, can_manage_paintjob=:p, can_edit_vehicles=:e
-             WHERE user_id=:id"
-        );
-        $stmt->execute([
-            ':u' => $p['can_manage_users'] ? 1 : 0,
-            ':t' => $p['can_manage_tariffs'] ? 1 : 0,
-            ':v' => $p['can_view_all_trips'] ? 1 : 0,
-            ':w' => $p['can_manage_weekly_payments'] ? 1 : 0,
-            ':p' => $p['can_manage_paintjob'] ? 1 : 0,
-            ':e' => $p['can_edit_vehicles'] ? 1 : 0,
-            ':id' => $body['user_id'],
-        ]);
+        // Csak a küldött jogokat írjuk át, így egy régebbi app nem nullázza le az újakat
+        $sent = array_intersect_key((array) ($body['permissions'] ?? []), array_flip(PERMISSIONS));
+        if (!$sent) badRequest('Hiányoznak a jogosultságok.');
+        $fields = implode(', ', array_map(fn($name) => "$name=?", array_keys($sent)));
+        $values = array_map(fn($value) => $value ? 1 : 0, array_values($sent));
+        $db->prepare("UPDATE admin_permissions SET $fields WHERE user_id=?")
+           ->execute([...$values, $body['user_id'] ?? 0]);
         respond(['success' => true]);
 
     // ── VEHICLES ─────────────────────────────────────────────────────────────
@@ -429,6 +421,37 @@ switch ($action) {
 
     case 'bot_closing_done':
         botClosingDone($db, $body);
+
+    case 'bot_warning_next':
+        botWarningNext($db);
+
+    case 'bot_warning_done':
+        botWarningDone($db, $body);
+
+    // ── VIZSGÁK, SZÁMLATÖMBÖK, KASSZA (office.php) ───────────────────────────
+
+    case 'exams_list':           examsList($db);
+    case 'exam_save':            examSave($db, $body);
+    case 'exam_delete':          examDelete($db, $body);
+    case 'invoice_books_list':   invoiceBooksList($db);
+    case 'invoice_book_add':     invoiceBookAdd($db, $body);
+    case 'invoice_book_archive': invoiceBookArchive($db, $body);
+    case 'invoice_entries':      invoiceEntries($db, $body);
+    case 'invoice_entry_add':    invoiceEntryAdd($db, $body);
+    case 'invoice_entry_delete': invoiceEntryDelete($db, $body);
+    case 'cash_list':            cashList($db, $body);
+    case 'cash_save':            cashSave($db, $body);
+    case 'cash_image':           cashImage($db, $body);
+    case 'cash_delete':          cashDelete($db, $body);
+
+    // ── FLOTTA (fleet.php) ───────────────────────────────────────────────────
+
+    case 'fleet_list':           fleetList($db);
+    case 'fleet_save':           fleetSave($db, $body);
+    case 'fleet_delete':         fleetDelete($db, $body);
+    case 'fleet_warning_add':    fleetWarningAdd($db, $body);
+    case 'fleet_warning_delete': fleetWarningDelete($db, $body);
+    case 'fleet_warning_status': fleetWarningStatus($db, $body);
 
     // ── PAINTJOB ─────────────────────────────────────────────────────────────
 

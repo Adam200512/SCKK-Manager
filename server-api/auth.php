@@ -21,6 +21,13 @@ const DISCORD_DIVISIONS = [
 ];
 const LEADER_RANKS = ['Operatív vezető', 'Igazgató'];
 
+const PERMISSIONS = [
+    'can_manage_users', 'can_manage_tariffs', 'can_view_all_trips', 'can_manage_weekly_payments',
+    'can_manage_paintjob', 'can_edit_vehicles', 'can_manage_exams', 'can_manage_invoices', 'can_manage_cash',
+];
+// Ezek az Operatív vezetőnek sem járnak automatikusan: csak az Igazgatónak, és akinek ő megadja
+const DIRECTOR_GRANTED = ['can_manage_exams', 'can_manage_invoices', 'can_manage_cash'];
+
 const SESSION_DAYS    = 7;
 const RECHECK_SECONDS = 300; // ennyi időnként kérdezzük meg újra a Discordot a tag szerepeiről
 
@@ -160,8 +167,7 @@ function loadSession($db, $hash) {
     $stmt = $db->prepare(
         "SELECT s.user_id, s.discord_token, s.divisions,
                 TIMESTAMPDIFF(SECOND, s.checked_at, NOW()) AS check_age,
-                u.rank, u.discord_id, ap.can_manage_users, ap.can_manage_tariffs, ap.can_view_all_trips,
-                ap.can_manage_weekly_payments, ap.can_manage_paintjob, ap.can_edit_vehicles
+                u.rank, u.discord_id, ap." . implode(', ap.', PERMISSIONS) . "
          FROM api_sessions s
          JOIN users u ON u.id = s.user_id
          LEFT JOIN admin_permissions ap ON ap.user_id = u.id
@@ -204,7 +210,8 @@ function requireSession($db) {
 // ── Jogosultságok ────────────────────────────────────────────────────────────
 
 // any: minden belépett tag; self: csak a saját adatai; leader: vezetők;
-// director: Igazgató; can_*: vezetők, vagy akinek ez a joga megvan. Ami nincs itt, az tilos.
+// director: Igazgató; can_*: vezetők, vagy akinek ez a joga megvan (kivétel: DIRECTOR_GRANTED).
+// Ami nincs itt, az tilos.
 const ACTION_ACCESS = [
     'auth_me'                 => 'any',
     'auth_logout'             => 'any',
@@ -243,11 +250,32 @@ const ACTION_ACCESS = [
     'paintjob_update_status'  => 'can_manage_paintjob',
     'tow_prices_list'         => 'any',
     'tow_prices_save'         => 'leader',
+    'exams_list'              => 'can_manage_exams',
+    'exam_save'               => 'can_manage_exams',
+    'exam_delete'             => 'can_manage_exams',
+    'invoice_books_list'      => 'can_manage_invoices',
+    'invoice_book_add'        => 'can_manage_invoices',
+    'invoice_book_archive'    => 'can_manage_invoices',
+    'invoice_entries'         => 'can_manage_invoices',
+    'invoice_entry_add'       => 'can_manage_invoices',
+    'invoice_entry_delete'    => 'can_manage_invoices',
+    'cash_list'               => 'can_manage_cash',
+    'cash_save'               => 'can_manage_cash',
+    'cash_image'              => 'can_manage_cash',
+    'cash_delete'             => 'can_manage_cash',
+    'fleet_list'              => 'can_edit_vehicles',
+    'fleet_save'              => 'can_edit_vehicles',
+    'fleet_delete'            => 'can_edit_vehicles',
+    'fleet_warning_add'       => 'can_edit_vehicles',
+    'fleet_warning_delete'    => 'can_edit_vehicles',
+    'fleet_warning_status'    => 'can_edit_vehicles',
     'livemap_list'            => 'any',
     'livemap_duty'            => 'self',
     'livemap_update'          => 'self',
 ];
-const BOT_ACTIONS = ['bot_sync', 'bot_closing_next', 'bot_closing_done'];
+const BOT_ACTIONS = [
+    'bot_sync', 'bot_closing_next', 'bot_closing_done', 'bot_warning_next', 'bot_warning_done',
+];
 
 function ownsRow($db, $table, $id, $userId) {
     $stmt = $db->prepare("SELECT 1 FROM $table WHERE id=? AND user_id=?");
@@ -264,7 +292,9 @@ function isAllowed($db, $me, $access, $body) {
         case 'director': return $me['rank'] === 'Igazgató';
         case 'own_taxi': return ownsRow($db, 'taxi_sessions', $body['session_id'] ?? 0, $me['user_id']);
         case 'own_trip': return $leader || ownsRow($db, 'trips', $body['id'] ?? $_GET['id'] ?? 0, $me['user_id']);
-        default:         return $leader || (int) $me[$access] === 1;
+        default:
+            if ($me['rank'] === 'Igazgató' || (int) $me[$access] === 1) return true;
+            return $leader && !in_array($access, DIRECTOR_GRANTED, true);
     }
 }
 
