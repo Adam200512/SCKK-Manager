@@ -200,7 +200,10 @@ test('vizsga, számlatömb, kassza: Operatív vezető sem éri el, csak akinek a
     assert.notEqual((await call(action, { token: users.igazgato.token, body: {} })).status, 403, action);
   }
   assert.ok((await grant(user.id, { can_manage_exams: true })).data.success);
-  assert.ok((await call('exams_list', { token })).data.success);
+  const exams = (await call('exams_list', { token })).data;
+  assert.ok(exams.success);
+  assert.ok(exams.members.some((m) => m.id === users.sofor.user.id && m.name === 'sofor'));
+  assert.deepEqual(Object.keys(exams.members[0]), ['id', 'name', 'rank']);
   assert.equal((await call('cash_list', { token, body: {} })).status, 403);
   // Régebbi app mentése (az új jogok nélkül) nem veszi el az újat
   await grant(user.id, { can_manage_users: false });

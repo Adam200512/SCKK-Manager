@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { EXAM_TYPES, examPassed } from '../data/exams.js';
 import { toDateInput } from '../lib/format.js';
 import { callServer, useServer } from '../lib/server.js';
+import MemberPicker from '../components/MemberPicker.jsx';
 import { Empty, Field, Loading, Notice, Page, RowButton, Spinner, Status } from '../components/ui.jsx';
 
 const loadExams = () => window.electron.listExams();
@@ -39,7 +40,7 @@ function ResultFields({ label, part, form, set }) {
   );
 }
 
-function ExamForm({ examiner, onSaved, onCancel }) {
+function ExamForm({ examiner, members, onSaved, onCancel }) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -71,7 +72,7 @@ function ExamForm({ examiner, onSaved, onCancel }) {
       <h2 className="heading mb-4">Vizsga könyvelése</h2>
       <div className="grid grid-cols-2 gap-x-5 gap-y-4">
         <Field label="Vizsgázó neve *">
-          {(id) => <input id={id} required maxLength={100} className="input" value={form.examinee_name} onChange={(e) => set('examinee_name', e.target.value)} />}
+          {(id) => <MemberPicker id={id} members={members} value={form.examinee_name} onChange={(name) => set('examinee_name', name)} />}
         </Field>
         <Field label="Vizsga időpontja *">
           {(id) => <input id={id} type="datetime-local" required className="input" value={form.exam_date} onChange={(e) => set('exam_date', e.target.value)} />}
@@ -138,7 +139,7 @@ export default function AdminExams() {
       actions={<button onClick={() => setShowForm((v) => !v)} className="btn btn-primary"><Plus size={16} /> Új vizsga</button>}
     >
       {showForm && (
-        <ExamForm examiner={user.ic_name || user.discord_username} onSaved={handleSaved} onCancel={() => setShowForm(false)} />
+        <ExamForm members={result?.members ?? []} examiner={user.ic_name || user.discord_username} onSaved={handleSaved} onCancel={() => setShowForm(false)} />
       )}
       {notice && <Notice tone={notice.tone} className="mb-4">{notice.text}</Notice>}
       {!result ? <Loading /> : !result.success ? <Notice tone="bad">{result.error}</Notice> : result.exams.length === 0 ? (

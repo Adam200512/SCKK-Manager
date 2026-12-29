@@ -10,6 +10,15 @@ function memberName($db, $userId) {
     return $stmt->fetchColumn() ?: 'Ismeretlen';
 }
 
+function activeMembers($db) {
+    return $db->query(
+        "SELECT u.id, COALESCE(NULLIF(u.ic_name, ''), u.discord_username) AS name, u.rank
+         FROM users u
+         INNER JOIN (SELECT MIN(id) AS id FROM users GROUP BY discord_id) canonical_users ON canonical_users.id = u.id
+         WHERE u.is_active = 1 ORDER BY name"
+    )->fetchAll();
+}
+
 function deleteRow($db, $table, $id) {
     $stmt = $db->prepare("DELETE FROM $table WHERE id=?");
     $stmt->execute([$id]);
@@ -23,7 +32,8 @@ function deleteRow($db, $table, $id) {
 const EXAM_TYPES = ['sofor' => true, 'ov_flotta' => false, 'ov_vizsga' => true, 'ov_ellenor' => true];
 
 function examsList($db) {
-    respond(['success' => true, 'exams' => $db->query("SELECT * FROM exams ORDER BY exam_date DESC, id DESC")->fetchAll()]);
+    $exams = $db->query("SELECT * FROM exams ORDER BY exam_date DESC, id DESC")->fetchAll();
+    respond(['success' => true, 'exams' => $exams, 'members' => activeMembers($db)]);
 }
 
 function examPart($body, $part, $label) {
@@ -65,12 +75,6 @@ function examDelete($db, $body) {
 // ── Számlatömbök ─────────────────────────────────────────────────────────────
 
 function invoiceBooksList($db) {
-    $members = $db->query(
-        "SELECT u.id, COALESCE(NULLIF(u.ic_name, ''), u.discord_username) AS name, u.rank
-         FROM users u
-         INNER JOIN (SELECT MIN(id) AS id FROM users GROUP BY discord_id) canonical_users ON canonical_users.id = u.id
-         WHERE u.is_active = 1 ORDER BY name"
-    )->fetchAll();
     $books = $db->query(
         "SELECT b.id, b.user_id, b.book_number, UNIX_TIMESTAMP(b.issued_at) AS issued_at,
                 UNIX_TIMESTAMP(b.archived_at) AS archived_at,
@@ -82,7 +86,7 @@ function invoiceBooksList($db) {
          LEFT JOIN invoice_entries e ON e.book_id = b.id
          GROUP BY b.id ORDER BY b.archived_at DESC, member_name"
     )->fetchAll();
-    respond(['success' => true, 'members' => $members, 'books' => array_map(fn($b) => [
+    respond(['success' => true, 'members' => activeMembers($db), 'books' => array_map(fn($b) => [
         'revenue' => (float) $b['revenue'], 'invoice_count' => (int) $b['invoice_count'],
     ] + $b, $books)]);
 }
